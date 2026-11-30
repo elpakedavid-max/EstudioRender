@@ -257,6 +257,7 @@ async function renderFicha() {
       <div class="field"><label>Nombre</label><input data-k="name" value="${esc(p.name)}"></div>
       <div class="field"><label>Estado del proyecto</label><select data-k="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === (p.status || 'borrador') ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="field"><label>Cliente</label><input data-k="client" value="${esc(p.client)}"></div>
+      <div class="field"><label>Email del cliente</label><input type="email" inputmode="email" autocomplete="off" data-k="clientEmail" value="${esc(p.clientEmail || '')}" placeholder="cliente@correo.com"></div>
       <div class="field"><label>Tipo de estancia</label><select data-k="roomType">${Object.entries(ROOM_TYPES).map(([k, v]) => `<option value="${k}" ${k === p.roomType ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div class="field"><label>Ancho (cm)</label><input type="number" inputmode="numeric" data-k="width" value="${p.width || ''}"></div>
       <div class="field"><label>Largo / fondo (cm)</label><input type="number" inputmode="numeric" data-k="length" value="${p.length || ''}"></div>
@@ -390,6 +391,7 @@ function setTool(t) {
 }
 
 let lastSideKey = '';
+const catState = { q: '', open: new Set(), touched: new Set() };
 function renderSide() {
   const side = $('#side'); if (!side || !editor) return;
   const sel = editor.getSelected();
@@ -400,8 +402,24 @@ function renderSide() {
     const cats = {};
     CATALOG.forEach((c) => { (cats[c.cat] = cats[c.cat] || []).push(c); });
     const order = Object.keys(cats).sort((a, b) => (cats[b].some((c) => c.rooms.includes(room)) ? 1 : 0) - (cats[a].some((c) => c.rooms.includes(room)) ? 1 : 0));
-    side.innerHTML = `<h3>Muebles</h3><p class="muted small" style="margin-top:-4px">Elige una pieza y toca el plano para colocarla. Después, tócala para elegir el <b>modelo real de tienda</b> (IKEA, Leroy Merlin, Kave Home…).</p><div class="catalog">${order.map((cat) => `<div class="cat">${cat}</div>${cats[cat].map((c) => `<button data-type="${c.type}" class="${editor.itemType === c.type ? 'on' : ''}">${esc(c.label)}<br><span class="muted small">${c.w}×${c.d}</span></button>`).join('')}`).join('')}</div>`;
-    side.onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; editor.itemType = b.dataset.type; editor.setTool('item', b.dataset.type); $$('.catalog button', side).forEach((x) => x.classList.toggle('on', x === b)); $('#hint').textContent = 'Ahora toca el plano donde quieras colocarla.'; };
+    const q = catState.q.trim().toLowerCase();
+    const norm = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const SYN = { tv: 'tele television televisor pantalla smart', cuadro: 'lienzo pintura arte poster', lamina: 'poster arte', espejo: 'luna', lampara: 'luz', colgante: 'luz lampara', aplique: 'luz lampara', downlight: 'luz foco', carril: 'luz focos', tira: 'luz led', arana: 'luz lampara', planta: 'maceta arbol verde', jardin: 'plantas verde', sofa: 'sillon', rinconera: 'sofa', mesa: 'mesa', cama: 'dormir', aire: 'clima split', radiador: 'calefaccion', termo: 'agua caliente', caldera: 'calefaccion gas', cinta: 'gimnasio', bici: 'gimnasio', banco: 'gimnasio', monitor: 'pc ordenador', portatil: 'pc ordenador', guitarra: 'instrumento musica', piano: 'instrumento musica', bateria: 'instrumento musica', cortina: 'visillo', estor: 'persiana', personalizado: 'otro custom a medida' };
+    const syn = (c) => Object.entries(SYN).filter(([k]) => c.type.toLowerCase().startsWith(k)).map(([, v]) => v).join(' ');
+    const match = (c) => !q || norm(`${c.label} ${c.cat} ${syn(c)}`).includes(norm(q));
+    const btn = (c) => `<button data-type="${c.type}" class="${editor.itemType === c.type ? 'on' : ''}">${esc(c.label)}<br><span class="muted small">${c.w}×${c.d}${c.wall ? ' · pared' : ''}</span></button>`;
+    const groups = order.map((cat) => {
+      const list = cats[cat].filter(match); if (!list.length) return '';
+      const open = q || catState.open.has(cat) || (!catState.touched.has(cat) && cats[cat].some((c) => c.rooms.includes(room)));
+      return `<details class="catgroup" data-cat="${esc(cat)}" ${open ? 'open' : ''}><summary>${esc(cat)} <span class="muted small">${list.length}</span></summary><div class="catalog">${list.map(btn).join('')}</div></details>`;
+    }).join('');
+    side.innerHTML = `<h3>Muebles y objetos <span class="muted small">(${CATALOG.length})</span></h3><p class="muted small" style="margin-top:-4px">Elige una pieza y toca el plano para colocarla. Después, tócala para cambiarle el nombre, las medidas o elegir el <b>modelo real de tienda</b>.</p>
+      <input id="cat-q" class="cat-search" type="search" placeholder="Buscar: tele, cuadro, espejo, lámpara…" value="${esc(catState.q)}" autocomplete="off">
+      <div id="cat-list">${groups || '<p class="muted small">No hay nada con ese nombre. Usa <b>Objeto personalizado</b> (en Estructura) y ponle el nombre y las medidas que quieras.</p>'}</div>`;
+    const qi = $('#cat-q', side);
+    qi.oninput = () => { catState.q = qi.value; const pos = qi.selectionStart; renderSide(); const n = $('#cat-q'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } };
+    $$('details.catgroup', side).forEach((d) => d.addEventListener('toggle', () => { if (q) return; catState.touched.add(d.dataset.cat); if (d.open) catState.open.add(d.dataset.cat); else catState.open.delete(d.dataset.cat); }));
+    side.onclick = (e) => { const b = e.target.closest('[data-type]'); if (!b) return; editor.itemType = b.dataset.type; editor.setTool('item', b.dataset.type); $$('.catalog button', side).forEach((x) => x.classList.toggle('on', x === b)); $('#hint').textContent = b.dataset.type === 'personalizado' ? 'Toca el plano para colocarlo y después ponle nombre y medidas.' : 'Ahora toca el plano donde quieras colocarla.'; };
     return;
   }
   if (['ink', 'line', 'arrow', 'rect', 'circle'].includes(editor.tool)) {
@@ -738,7 +756,7 @@ async function renderVideo() {
       <p class="muted small" style="margin-top:0">El que va en la presentación. Puede ser el creado aquí o uno subido de otra aplicación.</p>
       <div class="videos small-cards" id="final-videos">${(await videoCards(p)).join('')}<button class="addphoto" id="addvideo2">+ Subir vídeo</button></div>
       <label class="small" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="p-video" ${vstate.withVideo ? 'checked' : ''} ${finalVideoOf(p) ? '' : 'disabled'}> Incluir el vídeo final en la presentación</label>
-      <div class="row" style="margin-top:10px"><button class="btn dark" id="p-make" ${p.renders.length ? '' : 'disabled'}>Crear presentación</button><button class="btn" id="p-full" ${p.renders.length ? '' : 'disabled'}>⛶ Ver en pantalla completa</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn dark" id="p-make" ${p.renders.length ? '' : 'disabled'}>Crear presentación</button><button class="btn primary" id="p-mail" ${p.renders.length ? '' : 'disabled'}>✉ Enviar por email</button><button class="btn" id="p-full" ${p.renders.length ? '' : 'disabled'}>⛶ Ver en pantalla completa</button></div>
       <p class="muted small">En pantalla completa: desliza o toca a los lados para pasar, ▶ para pase automático y ✕ para salir. El cliente también tiene el botón al abrir el archivo.</p>
     </div>
     <div>
@@ -798,6 +816,56 @@ async function renderVideo() {
       toast('Presentación lista');
     } catch (err) { toast('No se pudo crear: ' + err.message, 6000); }
     b.disabled = false; b.textContent = 'Crear presentación';
+  };
+  $('#p-mail').onclick = async () => {
+    if (!vstate.picked.length) return toast('Elige al menos un render');
+    const studio = s.studioName || 'nuestro estudio';
+    const first = (p.client || '').trim().split(/\s+/)[0] || '';
+    const defMsg = s.emailMsg || `Hola{nombre}:\n\nTe adjunto la propuesta para {proyecto}. Ábrela en el móvil o en el ordenador: verás los renders, el plano y el mobiliario elegido. Tiene un botón para verla en pantalla completa.\n\nCualquier cambio que quieras, dímelo y lo ajustamos.\n\nUn saludo,\n{estudio}`;
+    const fill = (t) => t.replaceAll('{nombre}', first ? ' ' + first : '').replaceAll('{proyecto}', p.name || 'tu proyecto').replaceAll('{estudio}', studio);
+    const d = dialog(`<form class="dlg mail-dlg" method="dialog"><h3>Enviar la presentación por email</h3>
+      <div class="field"><label>Para</label><input name="to" type="email" inputmode="email" value="${esc(p.clientEmail || '')}" placeholder="cliente@correo.com"></div>
+      <div class="field"><label>Asunto</label><input name="subject" value="${esc(`Propuesta: ${p.name || 'tu proyecto'}`)}"></div>
+      <div class="field"><label>Mensaje</label><textarea name="msg" rows="8">${esc(fill(defMsg))}</textarea></div>
+      <label class="small" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="remember" checked> Recordar este mensaje para los próximos envíos</label>
+      <p class="muted small">La presentación va como archivo adjunto (${vstate.withVideo && finalVideoOf(p) ? 'con el vídeo final' : 'sin vídeo'}). En iPad y móvil se abre la hoja de compartir: elige <b>Mail</b> o <b>Gmail</b>. En el ordenador se descarga el archivo y se abre tu correo para que lo adjuntes.</p>
+      <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" value="cancel">Cancelar</button><button class="btn" value="gmail">Abrir en Gmail</button><button class="btn primary" value="ok">Enviar</button></div></form>`);
+    const f = $('form', d);
+    // La presentación se prepara mientras escribes: así, al pulsar Enviar, el iPad deja abrir la hoja de compartir.
+    let file = null, failed = null;
+    const okBtn = $('button[value="ok"]', f), gBtn = $('button[value="gmail"]', f);
+    okBtn.disabled = gBtn.disabled = true; okBtn.innerHTML = '<span class="spinner"></span> Preparando…';
+    makeHTML().then((html) => {
+      file = new File([html], `${slug(p.name)}-propuesta.html`, { type: 'text/html' });
+      okBtn.disabled = gBtn.disabled = false; okBtn.textContent = 'Enviar';
+      if (file.size > 20e6) toast(`La presentación pesa ${fmtMB(file.size)}: muchos correos no admiten adjuntos de más de 20-25 MB. Si no llega, envíala sin vídeo.`, 8000);
+    }).catch((e) => { failed = e; okBtn.textContent = 'Error'; toast('No se pudo preparar: ' + e.message, 6000); });
+    const go = (e, mode) => {
+      e.preventDefault(); if (!file || failed) return;
+      const to = f.elements.to.value.trim(), subject = f.elements.subject.value.trim(), msg = f.elements.msg.value;
+      if (to && to !== current.clientEmail) { current.clientEmail = to; save(); }
+      if (f.elements.remember.checked) {
+        let tpl = msg;
+        if (p.name) tpl = tpl.replaceAll(p.name, '{proyecto}');
+        tpl = tpl.replaceAll(studio, '{estudio}');
+        if (first) tpl = tpl.replace(' ' + first, '{nombre}');
+        db.setSettings({ ...db.getSettings(), emailMsg: tpl });
+      }
+      const canShare = mode === 'share' && navigator.canShare && navigator.canShare({ files: [file] });
+      if (canShare) {
+        if (to && navigator.clipboard) navigator.clipboard.writeText(to).then(() => toast('Email del cliente copiado: pégalo en «Para»', 5000)).catch(() => {});
+        navigator.share({ files: [file], title: subject, text: msg }).then(() => d.close()).catch((err) => { if (err.name !== 'AbortError') toast('No se pudo compartir: ' + err.message, 6000); });
+        return;
+      }
+      download(file, file.name);
+      const q = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`;
+      if (mode === 'gmail') window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(msg)}`, '_blank');
+      else location.href = `mailto:${to}?${q}`;
+      toast(`Se ha descargado «${file.name}»: adjúntalo al correo antes de enviarlo.`, 9000);
+      d.close();
+    };
+    okBtn.onclick = (e) => go(e, 'share');
+    gBtn.onclick = (e) => go(e, 'gmail');
   };
   $('#p-full').onclick = async () => {
     if (!vstate.picked.length) return toast('Elige al menos un render');

@@ -181,3 +181,11 @@ a.btn.dark, a.btn.primary { color: #fff; }
 .vcard .vmeta small { display: block; color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .vcard .small-btn { padding: 6px 10px; font-size: 13px; min-height: 0; }
 .small-cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+/* catálogo con buscador y grupos plegables */
+.cat-search { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #d9d5ca; font: inherit; margin: 4px 0 10px; background: #fff; }
+.catgroup { border-top: 1px solid #e6e2d6; }
+.catgroup summary { cursor: pointer; padding: 10px 2px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.catgroup summary::-webkit-details-marker { display: none; }
+.catgroup summary::after { content: '▾'; color: var(--muted); margin-left: 8px; }
+.catgroup:not([open]) summary::after { content: '▸'; }
+.catgroup .catalog { padding-bottom: 10px; }

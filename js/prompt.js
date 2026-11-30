@@ -1,6 +1,6 @@
 // Construcción de prompts para renders (Gemini / ChatGPT) a partir de la ficha y el plano.
 import { roomBounds as bounds, fmtM } from './plan.js';
-import { ROOM_TYPES } from './catalog.js';
+import { ROOM_TYPES, isWall } from './catalog.js';
 
 export const VIEWS = {
   fondo: 'Desde la entrada mirando al fondo',
@@ -47,6 +47,7 @@ function wallName(w, b) {
 const OPEN_NAMES = { puerta: 'una puerta', ventana: 'una ventana', corredera: 'una puerta corredera', entrada: 'la puerta de entrada' };
 
 // Descripción en palabras de la distribución (vista desde la entrada mirando al fondo)
+const CEILING = new Set(['lamparaTecho', 'colgante', 'colgantes3', 'arana', 'ventilador', 'proyector', 'downlight', 'carrilFocos', 'plantaColgante', 'hamaca']);
 export function describePlan(plan) {
   const { b, W, L, horiz, depth } = side(plan);
   const lines = [];
@@ -60,7 +61,7 @@ export function describePlan(plan) {
     if (it.y - b.minY < 40) near.push('contra la pared del fondo');
     if (b.maxY - (it.y + d) < 40) near.push('contra la fachada');
     const pos = near.length ? near.join(' y ') : `en la ${depth(cy)}, ${horiz(cx) === 'centro' ? 'centrado' : 'hacia la ' + horiz(cx)}`;
-    const lvl = it.level === 'alta' ? ' (en el altillo, a nivel superior)' : '';
+    const lvl = (it.level === 'alta' ? ' (en el altillo, a nivel superior)' : '') + (CEILING.has(it.type) ? ' (colgado del techo)' : isWall(it.type) ? ' (colgado en la pared, a la altura habitual)' : '');
     lines.push(`- ${it.label}${it.type === it.label ? '' : ''} de ${fmtM(w)} × ${fmtM(d)} m, ${pos}${lvl}.`);
   }
   for (const o of plan.openings) {
