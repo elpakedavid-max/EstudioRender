@@ -1,6 +1,7 @@
 // Presentación para el cliente: un único archivo HTML con todo dentro (renders, plano, datos y vídeo opcional).
 // Se abre en cualquier móvil u ordenador sin instalar nada y se puede enviar por WhatsApp o email.
 import { shrink } from './ai.js';
+import { VIEWER_CSS, VIEWER_JS } from './viewer.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -56,8 +57,8 @@ figcaption{padding:12px 16px;font-size:15px;color:var(--muted)}
 video{width:100%;border-radius:16px;background:#000;display:block}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:30px 20px 50px}
 footer b{color:var(--ink);display:block;font-size:16px;margin-bottom:4px}
-.lb{position:fixed;inset:0;background:rgba(0,0,0,.94);display:none;align-items:center;justify-content:center;z-index:9}
-.lb.on{display:flex}.lb img{max-width:100vw;max-height:100vh}
+${VIEWER_CSS}
+[data-v]{cursor:zoom-in}
 
 .fsbtn{display:inline-flex;align-items:center;gap:8px;margin-top:18px;background:#fff;color:var(--ink);border:0;border-radius:999px;padding:12px 20px;font:600 16px inherit;font-family:inherit;cursor:pointer}
 .ss{position:fixed;inset:0;background:#000;z-index:20;display:none;color:#fff;user-select:none;-webkit-user-select:none;touch-action:pan-y}
@@ -81,25 +82,25 @@ ${imgs.length ? '<button class="fsbtn" id="fs-open">⛶ Ver en pantalla completa
 <main>
 ${project.description ? `<p class="lead">${esc(project.description)}</p>` : ''}
 ${facts.length ? `<div class="facts">${facts.map(([k, v]) => `<div class="fact"><b>${esc(k)}</b>${esc(v)}</div>`).join('')}</div>` : ''}
-${imgs.length ? `<h2>Cómo quedaría</h2><div class="gallery">${imgs.map((im) => `<figure><img src="${im.src}" alt="${esc(im.caption)}" loading="lazy">${im.caption ? `<figcaption>${esc(im.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+${imgs.length ? `<h2>Cómo quedaría</h2><div class="gallery">${imgs.map((im) => `<figure><img data-v src="${im.src}" alt="${esc(im.caption)}" data-cap="${esc(im.caption || 'Render')}" loading="lazy">${im.caption ? `<figcaption>${esc(im.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
 ${video ? `<h2>Vídeo</h2><video src="${video}" controls playsinline preload="metadata"></video>` : ''}
-${prods.length ? `<h2>Mobiliario seleccionado</h2><div class="prods">${prods.map((x) => `<div class="prod">${x.img ? `<img src="${x.img}" alt="">` : '<div class="noimg"></div>'}<div><small>${esc(x.label)}${x.storeLabel ? ' · ' + esc(x.storeLabel) : ''}</small><b>${esc(x.name || x.label)}</b>${x.price ? `<span>${eur(x.price)}</span>` : ''}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver producto ↗</a>` : ''}</div></div>`).join('')}</div>${total ? `<p class="total">Total mobiliario: <b>${eur(total)}</b> <small>(precios orientativos de tienda)</small></p>` : ''}` : ''}
-${plan ? `<h2>Distribución</h2><div class="plan"><img src="${plan}" alt="Plano"></div>` : ''}
+${prods.length ? `<h2>Mobiliario seleccionado</h2><div class="prods">${prods.map((x) => `<div class="prod">${x.img ? `<img data-v src="${x.img}" alt="" data-cap="${esc(x.name || x.label)}">` : '<div class="noimg"></div>'}<div><small>${esc(x.label)}${x.storeLabel ? ' · ' + esc(x.storeLabel) : ''}</small><b>${esc(x.name || x.label)}</b>${x.price ? `<span>${eur(x.price)}</span>` : ''}${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">Ver producto ↗</a>` : ''}</div></div>`).join('')}</div>${total ? `<p class="total">Total mobiliario: <b>${eur(total)}</b> <small>(precios orientativos de tienda)</small></p>` : ''}` : ''}
+${plan ? `<h2>Distribución</h2><div class="plan"><img data-v data-white src="${plan}" alt="Plano" data-cap="Plano de distribución"></div>` : ''}
 </main>
 <footer><b>${esc(studio || '')}</b>Propuesta orientativa: las imágenes son una recreación y pueden variar respecto al resultado final.</footer>
-<div class="lb" id="lb"><img alt=""></div>
 <div class="ss" id="ss">
 <div class="sl cover" style="background-image:url('${hero}')"><small>${esc(studio || 'Propuesta de reforma')}</small><h1>${esc(project.name)}</h1><p>${project.client ? `Para ${esc(project.client)}` : esc(date)}</p></div>
 ${imgs.map((im) => `<div class="sl"><img src="${im.src}" alt="">${im.caption ? `<div class="cap">${esc(im.caption)}</div>` : ''}</div>`).join('')}
 ${video ? '<div class="sl vid"></div>' : ''}
 ${plan ? `<div class="sl plan"><img src="${plan}" alt="Plano"></div>` : ''}
-<div class="ctl"><button id="ss-play" title="Pase automático">▶</button><button id="ss-close" title="Salir">✕</button></div>
+<div class="ctl"><button id="ss-zoom" title="Ver esta imagen, ampliar y compartir">⤴</button><button id="ss-play" title="Pase automático">▶</button><button id="ss-close" title="Salir">✕</button></div>
 <button class="nav prev" id="ss-prev" aria-label="Anterior">‹</button><button class="nav next" id="ss-next" aria-label="Siguiente">›</button>
 <div class="dots" id="ss-dots"></div></div>
 <script>
-const lb=document.getElementById('lb');
-document.querySelectorAll('figure img,.plan img').forEach(i=>i.onclick=()=>{lb.firstElementChild.src=i.src;lb.classList.add('on')});
-lb.onclick=()=>lb.classList.remove('on');
+${VIEWER_JS}
+const VIMGS=[...document.querySelectorAll('main [data-v]')];
+const VLIST=VIMGS.map(im=>({src:im.src,caption:im.dataset.cap||'',name:${JSON.stringify(project.name || 'propuesta')}+' '+(im.dataset.cap||''),white:im.hasAttribute('data-white')}));
+VIMGS.forEach((im,k)=>im.addEventListener('click',()=>ERViewer.open(VLIST,k)));
 (()=>{const ss=document.getElementById('ss');if(!ss)return;const sl=[...ss.querySelectorAll('.sl')];let i=0,timer=null,idle=null;
 const vs=ss.querySelector('.sl.vid');if(vs){const src=document.querySelector('main video');const v=document.createElement('video');v.src=src?src.src:'';v.controls=true;v.playsInline=true;v.preload='metadata';v.onclick=e=>e.stopPropagation();v.onended=()=>{if(timer)show(i+1)};vs.append(v)}
 const show=n=>{i=(n+sl.length)%sl.length;sl.forEach((x,k)=>{x.classList.toggle('cur',k===i);const v=x.querySelector('video');if(v){if(k===i){v.currentTime=0;v.play().catch(()=>{})}else v.pause()}});document.getElementById('ss-dots').textContent=(i+1)+' / '+sl.length};
@@ -111,12 +112,13 @@ const close=()=>{play(false);if(parent!==window)parent.postMessage('er-close-pre
 document.getElementById('fs-open').onclick=open;
 document.getElementById('ss-close').onclick=e=>{e.stopPropagation();close()};
 document.getElementById('ss-play').onclick=e=>{e.stopPropagation();play(!timer)};
+document.getElementById('ss-zoom').onclick=e=>{e.stopPropagation();play(false);const im=sl[i].querySelector('img');const k=im?VLIST.findIndex(v=>v.src===im.src):-1;ERViewer.open(VLIST,k<0?0:k)};
 document.getElementById('ss-prev').onclick=e=>{e.stopPropagation();show(i-1);wake()};
 document.getElementById('ss-next').onclick=e=>{e.stopPropagation();show(i+1);wake()};
 ss.onclick=e=>{wake();show(e.clientX<innerWidth/3?i-1:i+1)};ss.onmousemove=wake;
 let x0=null;ss.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
 ss.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40){e.preventDefault();show(dx<0?i+1:i-1);wake()}});
-addEventListener('keydown',e=>{if(!ss.classList.contains('on'))return;if(e.key==='ArrowRight'||e.key===' ')show(i+1);else if(e.key==='ArrowLeft')show(i-1);else if(e.key==='Escape')close();wake()});
+addEventListener('keydown',e=>{if(!ss.classList.contains('on')||document.querySelector('.erv.on'))return;if(e.key==='ArrowRight'||e.key===' ')show(i+1);else if(e.key==='ArrowLeft')show(i-1);else if(e.key==='Escape')close();wake()});
 const onfs=()=>{if(!fsEl()&&ss.classList.contains('on')&&ss.dataset.fs)close();ss.dataset.fs=fsEl()?'1':''};
 document.addEventListener('fullscreenchange',onfs);document.addEventListener('webkitfullscreenchange',onfs);
 if(location.hash==='#presentar'){ss.classList.add('on');show(0);wake()}})();

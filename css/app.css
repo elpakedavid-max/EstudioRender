@@ -189,3 +189,5 @@ a.btn.dark, a.btn.primary { color: #fff; }
 .catgroup summary::after { content: '▾'; color: var(--muted); margin-left: 8px; }
 .catgroup:not([open]) summary::after { content: '▸'; }
 .catgroup .catalog { padding-bottom: 10px; }
+.photo { cursor: zoom-in; }
+.photo .star { position: absolute; left: 6px; top: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 15px; cursor: pointer; }

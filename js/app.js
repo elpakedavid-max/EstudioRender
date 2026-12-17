@@ -1,5 +1,6 @@
 import * as db from './db.js';
 import { ROOM_TYPES, CATALOG } from './catalog.js';
+import { openViewer } from './viewer.js';
 import { PlanEditor, emptyPlan, planPNG, fmtM } from './plan.js';
 import { renderPrompt, editPrompt, videoPrompt, productRefs, VIEWS, STYLES, LIGHTS, CAMERA_MOVES } from './prompt.js';
 import { generateImage, proposeLayout, autoReady, layoutReady, providerLabel } from './ai.js';
@@ -250,7 +251,7 @@ function bindVideoCards(box, rerender) {
 async function renderFicha() {
   const p = current;
   const photoHtml = await Promise.all(p.photos.map(async (id, i) => `<div class="photo ${i === 0 ? 'main' : ''}" style="background-image:url('${await db.fileURL(id)}')" data-id="${id}">
-      ${i === 0 ? '<span class="tag">Principal</span>' : ''}<button class="x" data-del="${id}" aria-label="Quitar">×</button></div>`));
+      ${i === 0 ? '<span class="tag">Principal</span>' : `<button class="star" data-main="${id}" title="Hacer principal">★</button>`}<button class="x" data-del="${id}" aria-label="Quitar">×</button></div>`));
   view.innerHTML = `<div class="page">
     <h2>Ficha del proyecto</h2>
     <div class="form">
@@ -302,8 +303,13 @@ async function renderFicha() {
   $('.photos').onclick = async (e) => {
     const del = e.target.closest('[data-del]');
     if (del) { current.photos = current.photos.filter((x) => x !== del.dataset.del); await db.deleteFile(del.dataset.del); await db.saveProject(current); return renderFicha(); }
+    const main = e.target.closest('[data-main]');
+    if (main) { current.photos = [main.dataset.main, ...current.photos.filter((x) => x !== main.dataset.main)]; await db.saveProject(current); toast('Foto principal cambiada'); return renderFicha(); }
     const ph = e.target.closest('.photo');
-    if (ph) { current.photos = [ph.dataset.id, ...current.photos.filter((x) => x !== ph.dataset.id)]; await db.saveProject(current); renderFicha(); }
+    if (ph) {
+      const list = await Promise.all(current.photos.map(async (id, k) => ({ src: await db.fileURL(id), caption: k === 0 ? 'Foto principal' : `Foto ${k + 1}`, name: `${slug(current.name)}-foto-${k + 1}` })));
+      openViewer(list, current.photos.indexOf(ph.dataset.id));
+    }
   };
   $('#addvideo').onclick = async () => {
     const files = await pickFiles('video/*', true);
@@ -712,8 +718,8 @@ async function renderRenders() {
       const r = p.renders.find((x) => x.id === t.dataset.rm); p.renders = p.renders.filter((x) => x !== r);
       await db.deleteFile(r.fileId); await db.saveProject(p); renderRenders();
     } else if (t.dataset.view) {
-      const r = p.renders.find((x) => x.id === t.dataset.view);
-      dialog(`<img src="${await db.fileURL(r.fileId)}" alt="">`, { cls: 'viewer' });
+      const list = await Promise.all(p.renders.map(async (r) => ({ src: await db.fileURL(r.fileId), caption: r.caption || 'Render', name: `${slug(p.name)}-${slug(r.caption || 'render')}` })));
+      openViewer(list, p.renders.findIndex((x) => x.id === t.dataset.view));
     }
   };
   $$('[data-caption]').forEach((inp) => inp.onchange = () => { const r = p.renders.find((x) => x.id === inp.dataset.caption); r.caption = inp.value; save(); });
